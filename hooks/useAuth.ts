@@ -1,6 +1,6 @@
 
 import { IUserUpdate } from "@/app/types/IUserData.type";
-import { acceptTermsAndConditionsFn, completeUserProfileFn, getFullProfileByIdFn, getProfileDataFn, postAuthGoogleLoginFn, postAuthLoginFn, postAuthRegisterFn, verifyAccountFn } from "@/services/auth/auth.services";
+import { acceptTermsAndConditionsFn, completeUserProfileFn, getFullProfileByIdFn, getProfileDataFn, postAuthGoogleLoginFn, postAuthLoginFn, postAuthRegisterFn, putUserDataFn, verifyAccountFn } from "@/services/auth/auth.services";
 import { useAuthSessionStore } from "@/store/authSessionStore";
 import { useMutation, useQuery } from "@tanstack/react-query";
 interface JwtPayload {
@@ -116,3 +116,36 @@ export const useGetFullProfileById = (id: string) => {
     enabled: !!id, // Solo ejecutar si el ID está disponible
   })
 }
+
+//hook para actualizar los datos del usuario
+export const useUpdateUserData = (options?: {
+  onUpdateSuccess?: (data: any) => void | Promise<void>;
+}) => {
+  return useMutation({
+    mutationFn: ({ data, id }: { data: IUserUpdate; id: string }) => putUserDataFn(data, id),
+    onSuccess: async (responseData: any) => {
+      console.log("✅ Datos del usuario actualizados en el servidor:", responseData);
+      
+      // Actualizar el store local con los nuevos datos
+      const updatedUserData: Partial<any> = {};
+      if (responseData.fullName) updatedUserData.fullName = responseData.fullName;
+      if (responseData.phone) updatedUserData.phone = responseData.phone;
+      if (responseData.email) updatedUserData.email = responseData.email;
+      if (responseData.address) updatedUserData.address = responseData.address;
+      if (responseData.description) updatedUserData.description = responseData.description;
+      if (responseData.hability) updatedUserData.hability = responseData.hability;
+      if (responseData.imageProfile) updatedUserData.imageProfile = responseData.imageProfile;
+      
+      // Actualizar el usuario en el store
+      useAuthSessionStore.getState().updateUser(updatedUserData);
+      console.log("💾 Store actualizado con los nuevos datos");
+      
+      if (options?.onUpdateSuccess) {
+        await options.onUpdateSuccess(responseData);
+      }
+    },
+    onError: (error: any) => {
+      console.error("❌ Error al actualizar datos del usuario:", error);
+    },
+  });
+};

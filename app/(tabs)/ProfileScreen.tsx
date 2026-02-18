@@ -5,7 +5,7 @@ import { useAuthSessionStore } from "@/store/authSessionStore";
 import { Ionicons } from "@expo/vector-icons";
 import { createClient } from "@supabase/supabase-js";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   Image,
   ScrollView,
@@ -13,6 +13,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  RefreshControl,
 } from "react-native";
 import { useGetProfileData } from "../../hooks/useAuth";
 
@@ -24,10 +25,18 @@ const supabaseAnonKey =
 const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const ProfileScreen = () => {
+  const [refreshing, setRefreshing] = useState(false);
+  
   //hook para obtener informacion del pefil
-  const { data: profileData, isLoading, error } = useGetProfileData();
+  const { data: profileData, isLoading, error, refetch } = useGetProfileData();
   const dataUSer = profileData?.data ?? null;
   const { clearAuth } = useAuthSessionStore();
+  
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
   const handleLogout = async () => {
     try {
       // Limpiar sesión de Supabase (Google OAuth)
@@ -49,7 +58,18 @@ const ProfileScreen = () => {
     return <ProfileError />;
   }
   return (
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <ScrollView 
+      style={styles.container} 
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={onRefresh}
+          colors={['#1142d4']}
+          tintColor="#1142d4"
+        />
+      }
+    >
       {/* Header con campanita */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Mi Perfil</Text>

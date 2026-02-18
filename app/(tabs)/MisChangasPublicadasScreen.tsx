@@ -2,6 +2,9 @@ import WorkCardError from '@/components/Errors/WorkCardError';
 import NotificationBell from '@/components/Notifications/NotificationBell';
 import CardWorksSkeletor from '@/components/Skeleton/CardWorksSkeletor';
 import { useGetProfileData } from '@/hooks/useAuth';
+import { useCustomAlert } from '@/hooks/useCustomAlert';
+import { useDeleteWork } from '@/hooks/useWork';
+import { useWorkEditStore } from '@/store/workEditStore';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import {
@@ -14,6 +17,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  RefreshControl,
 } from 'react-native';
 
 // Tipos para las changas basados en tu backend
@@ -43,13 +47,66 @@ interface Job {
 
 const MisChangasPublicadasScreen = () => {
   const [activeTab, setActiveTab] = useState<JobStatus>('open');
+  const { showAlert } = useCustomAlert();
+  const { setWorkToEdit } = useWorkEditStore();
+  const [refreshing, setRefreshing] = useState(false);
   
   // Hook para obtener las changas publicadas
-  const { data: profileData, isLoading, error } = useGetProfileData();
+  const { data: profileData, isLoading, error, refetch } = useGetProfileData();
   const dataUser: Job[] = profileData?.data?.works ?? [];
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
+
+  // Hook para eliminar trabajo
+  const { mutate: deleteWork, isPending: isDeleting } = useDeleteWork({
+    onDeleteSuccess: () => {
+      showAlert({
+        type: 'success',
+        title: 'Eliminado',
+        message: 'El trabajo y todas sus postulaciones han sido eliminados exitosamente',
+        primaryButtonText: 'OK',
+      });
+    },
+  });
 
   // Filtrar trabajos según el tab activo
   const filteredJobs = dataUser.filter((job) => job.status === activeTab);
+
+  // Manejar edición de trabajo
+  const handleEditWork = (job: Job) => {
+    // Guardar el trabajo en el store
+    setWorkToEdit({
+      _id: job._id,
+      title: job.title,
+      description: job.description,
+      location: job.location,
+      salary: job.salary,
+      requirements: job.requirements,
+      imageWork: job.imageWork,
+    });
+    
+    // Navegar al formulario de edición
+    router.push('/(tabs)/PublishJobScreen');
+  };
+
+  // Manejar eliminación de trabajo
+  const handleDeleteWork = (jobId: string, jobTitle: string) => {
+    showAlert({
+      type: 'warning',
+      title: '¿Eliminar Trabajo?',
+      message: `Estás a punto de eliminar "${jobTitle}". Esta acción eliminará el trabajo y TODAS las postulaciones asociadas. ¿Deseas continuar?`,
+      primaryButtonText: 'Eliminar',
+      secondaryButtonText: 'Cancelar',
+      onPrimaryPress: () => {
+        console.log("🗑️ Eliminando trabajo:", jobId);
+        deleteWork(jobId);
+      },
+    });
+  };
 
   // Formatear fecha
   const formatDate = (dateString: string) => {
@@ -248,24 +305,49 @@ const MisChangasPublicadasScreen = () => {
             </View>
           )}
 
-          {/* Botón de acción */}
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              job.status === 'closed' && styles.actionButtonSecondary,
-            ]}
-            onPress={() => {
-              if (job.status === 'open') {
-                // Navegar a pantalla de postulados con el ID del trabajo
-                router.push({
-                  pathname: '/(tabs)/PostuladosScreen',
-                  params: {
-                    jobId: job._id,
-                    jobTitle: job.title
-                  }
-                });
-              } else if (job.status === 'in_progress') {
-                // Navegar a gestión de trabajo en progreso
+          {/* Botones de acción */}
+          {job.status === 'open' && (
+            <View style={styles.actionsContainerColumn}>
+              <TouchableOpacity
+                style={styles.actionButtonFull}
+                onPress={() => {
+                  router.push({
+                    pathname: '/(tabs)/PostuladosScreen',
+                    params: {
+                      jobId: job._id,
+                      jobTitle: job.title
+                    }
+                  });
+                }}
+              >
+                <Text style={styles.actionButtonText}>Ver postulantes</Text>
+              </TouchableOpacity>
+
+              <View style={styles.actionsRow}>
+                <TouchableOpacity
+                  style={styles.editButton}
+                  onPress={() => handleEditWork(job)}
+                >
+                  <Text style={styles.editButtonText}>Editar</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.deleteButton}
+                  onPress={() => handleDeleteWork(job._id, job.title)}
+                  disabled={isDeleting}
+                >
+                  <Text style={styles.deleteButtonText}>
+                    {isDeleting ? 'Eliminando...' : 'Eliminar'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          {job.status === 'in_progress' && (
+            <TouchableOpacity
+              style={styles.actionButton}
+              onPress={() => {
                 router.push({
                   pathname: '/(tabs)/WorkinProgresScreen',
                   params: {
@@ -273,23 +355,22 @@ const MisChangasPublicadasScreen = () => {
                     workTitle: job.title
                   }
                 });
-              } else if (job.status === 'closed') {
-                // Lógica para re-publicar trabajo
-                // Aquí podrías navegar a PublishJobScreen con los datos precargados
-              }
-            }}
-          >
-            <Text 
-              style={[
-                styles.actionButtonText,
-                job.status === 'closed' && styles.actionButtonTextSecondary
-              ]}
+              }}
             >
-              {job.status === 'open' && 'Ver postulantes'}
-              {job.status === 'in_progress' && 'Gestionar trabajo'}
-              {job.status === 'closed' && 'Re-publicar'}
-            </Text>
-          </TouchableOpacity>
+              <Text style={styles.actionButtonText}>Gestionar trabajo</Text>
+            </TouchableOpacity>
+          )}
+
+          {job.status === 'closed' && (
+            <TouchableOpacity
+              style={styles.actionButtonSecondary}
+              onPress={() => {
+                // Lógica para re-publicar trabajo
+              }}
+            >
+              <Text style={styles.actionButtonTextSecondary}>Re-publicar</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
     );
@@ -384,6 +465,14 @@ const MisChangasPublicadasScreen = () => {
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#1142d4']}
+              tintColor="#1142d4"
+            />
+          }
         >
           {filteredJobs.length > 0 ? (
             filteredJobs.map((job) => renderJobCard(job))
@@ -410,17 +499,7 @@ const MisChangasPublicadasScreen = () => {
         </ScrollView>
       )}
       {/* Botón flotante para nueva changa */}
-      <TouchableOpacity 
-        style={styles.fab}
-        onPress={() => {
-          // router.push('/create-job');
-        }}
-      >
-        <View style={styles.plusIcon}>
-          <View style={styles.plusLine1} />
-          <View style={styles.plusLine2} />
-        </View>
-      </TouchableOpacity>
+    
 
       {/* Bottom Navigation */}
       <View style={styles.bottomNav}>
@@ -845,24 +924,81 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   actionButton: {
+    flex: 1,
     backgroundColor: '#1142d4',
     borderRadius: 12,
-    paddingVertical: 14,
+    paddingVertical: 12,
     alignItems: 'center',
-    marginTop: 8,
+    justifyContent: 'center',
   },
   actionButtonSecondary: {
     backgroundColor: '#FFFFFF',
     borderWidth: 2,
     borderColor: '#1142d4',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    marginTop: 8,
   },
   actionButtonText: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     color: '#FFFFFF',
   },
   actionButtonTextSecondary: {
     color: '#1142d4',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  // Contenedor para botones en columna
+  actionsContainerColumn: {
+    gap: 8,
+    marginTop: 12,
+  },
+  // Botón de ancho completo
+  actionButtonFull: {
+    width: '100%',
+    backgroundColor: '#1142d4',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Contenedor para botones en fila
+  actionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  editButton: {
+    flex: 1,
+    backgroundColor: '#1976D2',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#1976D2',
+  },
+  editButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  deleteButton: {
+    flex: 1,
+    backgroundColor: '#D32F2F',
+    borderRadius: 12,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#D32F2F',
+
+  },
+  deleteButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '600',
   },
   emptyContainer: {
     flex: 1,

@@ -1,7 +1,7 @@
 import CardAplications from '@/components/Aplications/CardAplications';
 import { useGetApplicationsByWork } from '@/hooks/useAplyToWork';
 import { router, useLocalSearchParams } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -10,7 +10,8 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  View
+  View,
+  RefreshControl,
 } from 'react-native';
 
 // Tipos para las postulaciones (shape de la API)
@@ -35,11 +36,18 @@ const PostuladosScreen = () => {
   const params = useLocalSearchParams();
   const jobId = params.jobId as string;
   const jobTitle = (params.jobTitle as string) ?? 'Postulados';
+  const [refreshing, setRefreshing] = useState(false);
 
   // Hook para obtener las postulaciones (shape Application[])
-  const { data: applications, isLoading: loadingApplications, error: applicationsError } = useGetApplicationsByWork(jobId);
+  const { data: applications, isLoading: loadingApplications, error: applicationsError, refetch } = useGetApplicationsByWork(jobId);
   const dataJobs = applications as Application[] | undefined;
   console.log('PostuladosScreen - applications data:', dataJobs);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
 
   
 
@@ -102,6 +110,14 @@ const handleSelectApplicant = (workerId: string) => {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={['#1142d4']}
+            tintColor="#1142d4"
+          />
+        }
       >
         {/* Sección de título y descripción */}
         <View style={styles.introSection}>
@@ -347,16 +363,18 @@ const styles = StyleSheet.create({
   },
   profileButton: {
     flex: 1,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#1142d4',
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   profileButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
-    color: '#0D111B',
+    color: '#1142d4',
   },
   selectButton: {
     flex: 1,
@@ -367,8 +385,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selectButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     color: '#FFFFFF',
   },
   emptyContainer: {

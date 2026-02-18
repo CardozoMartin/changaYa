@@ -136,3 +136,16 @@ export const getFullProfileByIdFn = async (id: string): Promise<any> => {
     throw error;
   }
 }
+
+export const putUserDataFn = async (data: IUserUpdate, id: string): Promise<{ message: string }> => {
+  try {
+    const res = await api.put(`/users/update/${id}`, data, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return res.data;
+  } catch (error) {
+    throw error;
+  }
+};

@@ -11,6 +11,7 @@ import {
   Text,
   TouchableOpacity,
   View,
+  RefreshControl,
 } from "react-native";
 
 // Tipos para las postulaciones
@@ -41,13 +42,21 @@ interface Application {
 
 const MisPostulacionesScreen = () => {
   const [activeTab, setActiveTab] = useState<"all" | ApplicationStatus>("all");
+  const [refreshing, setRefreshing] = useState(false);
 
   // Hook para obtener las postulaciones reales
   const {
     data: applications = [],
     isLoading,
     error,
+    refetch,
   } = useGetMyApplicationsJobsByUser();
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
 
   console.log("Mis postulaciones:", applications);
 
@@ -202,8 +211,9 @@ const MisPostulacionesScreen = () => {
     );
   }
 
-  // Error state
-  if (error) {
+  // Error state - Solo mostrar error si NO es un 404 (que significa "sin postulaciones")
+  const is404Error = error && (error as any).response?.status === 404;
+  if (error && !is404Error) {
     return (
       <SafeAreaView style={styles.container}>
         <StatusBar barStyle="dark-content" />
@@ -212,8 +222,14 @@ const MisPostulacionesScreen = () => {
             Error al cargar las postulaciones
           </Text>
           <Text style={styles.errorMessage}>
-            {error?.message || "Ocurrió un error inesperado"}
+            {(error as any)?.response?.data?.message || error?.message || "Ocurrió un error inesperado"}
           </Text>
+          <TouchableOpacity 
+            style={styles.retryButton}
+            onPress={() => refetch()}
+          >
+            <Text style={styles.retryButtonText}>Reintentar</Text>
+          </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
@@ -303,6 +319,14 @@ const MisPostulacionesScreen = () => {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={['#1142d4']}
+            tintColor="#1142d4"
+          />
+        }
       >
         {filteredApplications.length > 0 ? (
           filteredApplications.map((application: Application) =>
@@ -314,12 +338,23 @@ const MisPostulacionesScreen = () => {
               <View style={styles.emptyDocBody} />
             </View>
             <Text style={styles.emptyTitle}>
-              No tienes postulaciones{" "}
-              {activeTab !== "all" && getTabLabel(activeTab).toLowerCase()}
+              {activeTab === "all" 
+                ? "No tienes postulaciones aún" 
+                : `No tienes postulaciones ${getTabLabel(activeTab).toLowerCase()}`}
             </Text>
             <Text style={styles.emptyMessage}>
-              Explora trabajos disponibles y postúlate
+              {activeTab === "all"
+                ? "Explora trabajos disponibles y postúlate para empezar"
+                : "Las postulaciones aparecerán aquí cuando cambien de estado"}
             </Text>
+            {activeTab === "all" && (
+              <TouchableOpacity 
+                style={styles.exploreButton}
+                onPress={() => router.push("/(tabs)/OpportunitiesScreen")}
+              >
+                <Text style={styles.exploreButtonText}>Explorar Trabajos</Text>
+              </TouchableOpacity>
+            )}
           </View>
         )}
 
@@ -363,6 +398,18 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#6B7280",
     textAlign: "center",
+  },
+  retryButton: {
+    backgroundColor: "#1142d4",
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 16,
+  },
+  retryButtonText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "600",
   },
   header: {
     flexDirection: "row",
@@ -618,6 +665,19 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#6B7280",
     textAlign: "center",
+    marginBottom: 8,
+  },
+  exploreButton: {
+    backgroundColor: "#1142d4",
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 16,
+  },
+  exploreButtonText: {
+    color: "#FFFFFF",
+    fontSize: 14,
+    fontWeight: "600",
   },
 });
 

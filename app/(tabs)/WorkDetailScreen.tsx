@@ -282,7 +282,6 @@ const WorkDetailScreen = ({ route }: any) => {
           activeOpacity={0.8}
           onPress={handleApplyToWork}
         >
-          <Ionicons name="send" size={20} color="#FFF" />
           <Text style={styles.buttonText}>{isPending ? 'Postulando...' : 'Postularme'}</Text>
         </TouchableOpacity>
       </View>
@@ -316,10 +315,10 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     marginTop: 24,
-    backgroundColor: '#4F46E5',
+    backgroundColor: '#1142d4',
     paddingHorizontal: 32,
-    paddingVertical: 12,
-    borderRadius: 10,
+    paddingVertical: 14,
+    borderRadius: 12,
   },
   retryButtonText: {
     color: '#FFFFFF',
@@ -521,27 +520,24 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent', 
   },
   sendButton: {
-    backgroundColor: '#1E3A8A',
-    flexDirection: 'row',
+    backgroundColor: '#1142d4',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 16,
     borderRadius: 12,
-    
-    shadowColor: '#1E3A8A',
+    shadowColor: '#1142d4',
     shadowOffset: {
       width: 0,
       height: 4,
     },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.25,
     shadowRadius: 8,
-    elevation: 6,
+    elevation: 4,
   },
   buttonText: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#FFFFFF',
-    marginLeft: 8,
     letterSpacing: 0.3,
   },
 });

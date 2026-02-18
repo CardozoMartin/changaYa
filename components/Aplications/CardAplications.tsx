@@ -308,16 +308,18 @@ const styles = StyleSheet.create({
   },
   profileButton: {
     flex: 1,
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#1142d4',
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   profileButtonText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '600',
-    color: '#0D111B',
+    color: '#1142d4',
   },
   selectButton: {
     flex: 1,
@@ -328,8 +330,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   selectButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: 15,
+    fontWeight: '600',
     color: '#FFFFFF',
   },
   emptyContainer: {

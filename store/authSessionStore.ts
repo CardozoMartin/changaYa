@@ -9,16 +9,25 @@ interface AuthSessionState {
   rehydrated: boolean;
   setRehydrated: (v: boolean) => void;
   setAuth: (token: string, user: User) => void;
+  updateUser: (updatedUser: Partial<User>) => void;
   clearAuth: () => void;
 }
 
-export const useAuthSessionStore = create<AuthSessionState>()(
+export const useAuthSessionStore = create<AuthSessionState>()((
   persist(
-    (set) => ({
+    (set, get) => ({
       token: null,
       user: null,
       rehydrated: false,
       setAuth: (token: string, user: User) => set({ token, user }),
+      updateUser: (updatedUser: Partial<User>) => {
+        const currentUser = get().user;
+        if (currentUser) {
+          const newUser = { ...currentUser, ...updatedUser };
+          set({ user: newUser });
+          console.log("✅ Usuario actualizado en el store:", newUser);
+        }
+      },
       clearAuth: () => {
         try {
           AsyncStorage.removeItem('auth-session-storage');
@@ -38,4 +47,4 @@ export const useAuthSessionStore = create<AuthSessionState>()(
       },
     }
   )
-);
+));

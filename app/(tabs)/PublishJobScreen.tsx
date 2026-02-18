@@ -1,7 +1,8 @@
-import { useCreateWork } from '@/hooks/useWork';
+import { useCreateWork, useUpdateWork } from '@/hooks/useWork';
+import { useWorkEditStore } from '@/store/workEditStore';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
   Alert,
@@ -20,6 +21,9 @@ import { IWorkData } from '../types/IWorkData.types';
 
 const PublishJobScreen = () => {
   const router = useRouter();
+  const { workToEdit, clearWorkToEdit } = useWorkEditStore();
+  const isEditMode = !!workToEdit;
+  
   //React hook form
   const { control, handleSubmit: onSubmitRHF, formState: { errors }, reset, setValue, watch } = useForm<IWorkData>({
     defaultValues: {
@@ -33,11 +37,27 @@ const PublishJobScreen = () => {
     mode: 'onChange'
   });
 
-  //Hook para crear el trabajo
+  //Hooks para crear y actualizar trabajos
   const { mutate: createWork, isPending: isCreatingWork } = useCreateWork();
+  const { mutate: updateWork, isPending: isUpdatingWork } = useUpdateWork();
+  
+  const isPending = isCreatingWork || isUpdatingWork;
 
   const requirements = watch('requirements') ?? [];
   const imageWork = watch('imageWork') ?? [];
+
+  // Cargar datos del trabajo en edición
+  useEffect(() => {
+    if (workToEdit) {
+      console.log("📝 Cargando trabajo para editar:", workToEdit);
+      setValue('title', workToEdit.title);
+      setValue('description', workToEdit.description);
+      setValue('location', workToEdit.location);
+      setValue('salary', workToEdit.salary);
+      setValue('requirements', workToEdit.requirements || []);
+      setValue('imageWork', workToEdit.imageWork || []);
+    }
+  }, [workToEdit, setValue]);
 
   //Función para seleccionar imágenes
   const pickImage = async () => {
@@ -72,6 +92,7 @@ const handleSubmit = onSubmitRHF(async (data: IWorkData) => {
   data.requirements.forEach((requirement: string, index: number) => {
     formData.append(`requirements[${index}]`, requirement);
   });
+  
   if (Array.isArray(data.imageWork) && data.imageWork.length > 0) {
     for (const [index, imageUri] of data.imageWork.entries()) {
       try {
@@ -81,23 +102,48 @@ const handleSubmit = onSubmitRHF(async (data: IWorkData) => {
           name: `work-${Date.now()}-${index}.jpg`
         } as any);
       } catch (error) {
+        console.error("Error al procesar imagen:", error);
       }
     }
   }
-//Aqui enviamos los datos al back end
-  createWork(formData, {
-    onSuccess: (response) => {
-      Alert.alert('Éxito', 'Chamba publicada con éxito');
-      reset();
-      router.back();
-    },
-    onError: (error: any) => {
-      Alert.alert(
-        'Error', 
-        error.response?.data?.error || error.message || 'Error al publicar'
-      );
-    }
-  });
+
+  // Crear o actualizar según el modo
+  if (isEditMode && workToEdit) {
+    console.log("📤 Actualizando trabajo:", workToEdit._id);
+    updateWork(
+      { workId: workToEdit._id, workData: formData },
+      {
+        onSuccess: (response) => {
+          Alert.alert('Éxito', 'Trabajo actualizado con éxito');
+          reset();
+          clearWorkToEdit(); // Limpiar el store
+          router.back();
+        },
+        onError: (error: any) => {
+          Alert.alert(
+            'Error', 
+            error.response?.data?.error || error.message || 'Error al actualizar'
+          );
+        }
+      }
+    );
+  } else {
+    console.log("📤 Creando nuevo trabajo");
+    createWork(formData, {
+      onSuccess: (response) => {
+        Alert.alert('Éxito', 'Chamba publicada con éxito');
+        reset();
+        clearWorkToEdit(); // Asegurarse de limpiar
+        router.back();
+      },
+      onError: (error: any) => {
+        Alert.alert(
+          'Error', 
+          error.response?.data?.error || error.message || 'Error al publicar'
+        );
+      }
+    });
+  }
 });
 
   return (
@@ -113,7 +159,9 @@ const handleSubmit = onSubmitRHF(async (data: IWorkData) => {
             <View style={styles.arrowBottom} />
           </View>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Publicar nueva Chamba</Text>
+        <Text style={styles.headerTitle}>
+          {isEditMode ? 'Editar Chamba' : 'Publicar nueva Chamba'}
+        </Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
@@ -339,13 +387,19 @@ const handleSubmit = onSubmitRHF(async (data: IWorkData) => {
           </View>
         </View>
 
-        {/* Botón Publicar */}
+        {/* Botón Publicar/Actualizar */}
         <TouchableOpacity
           onPress={handleSubmit}
           style={styles.publishButton}
           activeOpacity={0.8}
+          disabled={isPending}
         >
-          <Text style={styles.publishButtonText}>{isCreatingWork ? 'Publicando Chamba...' : 'Publicar Chamba'}</Text>
+          <Text style={styles.publishButtonText}>
+            {isPending 
+              ? (isEditMode ? 'Actualizando...' : 'Publicando...')
+              : (isEditMode ? 'Actualizar Chamba' : 'Publicar Chamba')
+            }
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -590,24 +644,24 @@ const styles = StyleSheet.create({
     color: '#5A6C7D',
   },
   publishButton: {
-    backgroundColor: '#1E3A5F',
+    backgroundColor: '#1142d4',
     borderRadius: 12,
-    paddingVertical: 18,
+    paddingVertical: 14,
     alignItems: 'center',
     marginTop: 10,
     marginBottom: 30,
-    shadowColor: '#000',
+    shadowColor: '#1142d4',
     shadowOffset: {
       width: 0,
       height: 2,
     },
-    shadowOpacity: 0.15,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
     elevation: 3,
   },
   publishButtonText: {
     color: '#FFFFFF',
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '600',
   },
   requirementInputContainer: {

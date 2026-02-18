@@ -11,7 +11,8 @@ import {
   ScrollView,
   Image,
   KeyboardAvoidingView,
-  Platform
+  Platform,
+  RefreshControl
 } from 'react-native';
 import { useWork } from '@/hooks/useWork';
 import WorkOpportunitiesList from '@/components/Opportunities/WorkOpportunitiesList';
@@ -25,8 +26,15 @@ const OpportunitiesScreen = () => {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('Inicio');
   const { user } = useAuthSessionStore();
+  const [refreshing, setRefreshing] = useState(false);
 
-  const { data: works, isLoading, error } = useWork();
+  const { data: works, isLoading, error, refetch } = useWork();
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
 
   
 
@@ -121,6 +129,14 @@ const OpportunitiesScreen = () => {
           contentContainerStyle={styles.scrollContentContainer}
           showsVerticalScrollIndicator={false}
           bounces={true}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              colors={['#1142d4']}
+              tintColor="#1142d4"
+            />
+          }
         >
           <View style={styles.contentWrapper}>
             <Text style={styles.sectionTitle}>Oportunidades para ti</Text>

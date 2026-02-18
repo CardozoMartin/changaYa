@@ -27,6 +27,10 @@ export const getApplicationsByWorkFn = async (workId: string): Promise<any> => {
         const res = await api.get(`/applications/work/${workId}`);
         return res.data.data;
     } catch (error: any) {
+        // Si es un 404, significa que no hay postulaciones, retornar array vacío
+        if (error.response?.status === 404) {
+            return [];
+        }
         throw error;
     }
 }
@@ -50,6 +54,10 @@ export const getMyApplicationsFn = async (): Promise<any> => {
         const res = await api.get(`/applications/user`);
         return res.data.data;
     } catch (error: any) {
+        // Si es un 404, significa que no hay postulaciones, retornar array vacío
+        if (error.response?.status === 404) {
+            return [];
+        }
         throw error;
     }
 }

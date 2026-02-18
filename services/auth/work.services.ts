@@ -50,3 +50,28 @@ export const checkWorksActiveFn = async (): Promise<any> => {
         throw error;
     }
 }
+
+//funcion para actualizar un trabajo por su id
+export const updateWorkByIdFn = async (workId: string, workData: FormData): Promise<any> => {
+    try {
+        const res = await api.put(`/works/update/${workId}`, workData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+            transformRequest: (data) => data, // No transformar FormData
+        });
+        return res.data.data;
+    } catch (error) {
+        throw error;
+    }
+}
+
+//funcion para eliminar un trabajo por su id
+export const deleteWorkByIdFn = async (workId: string): Promise<any> => {
+    try {
+        const res = await api.delete(`/works/delete/${workId}`);
+        return res.data.data;
+    } catch (error) {
+        throw error;
+    }
+}

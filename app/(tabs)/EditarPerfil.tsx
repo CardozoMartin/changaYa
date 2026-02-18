@@ -1,4 +1,8 @@
-import { useLocalSearchParams } from "expo-router";
+import { useUpdateUserData } from "@/hooks/useAuth";
+import { useCustomAlert } from "@/hooks/useCustomAlert";
+import { useAuthSessionStore } from "@/store/authSessionStore";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import React, { useState } from "react";
 import {
   Image,
@@ -86,8 +90,26 @@ const SkillChip: React.FC<SkillChipProps> = ({ label, onRemove }) => (
 // ─── Screen ───────────────────────────────────────────────────────────────────
 const EditarPerfil: React.FC = () => {
   const params = useLocalSearchParams();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { showAlert } = useCustomAlert();
   const [userData, setUserData] = useState<any>(null);
   const isLoadedRef = React.useRef(false);
+
+  //hooks para actualizar los datos del usuarios
+  const {mutate: updateUserData } = useUpdateUserData({
+    onUpdateSuccess: async (data) => {
+      // Invalidar las queries del perfil
+      await queryClient.invalidateQueries({ queryKey: ['profileData'] });
+      await queryClient.invalidateQueries({ queryKey: ['fullProfile'] });
+      
+      console.log("📊 Queries invalidadas");
+      console.log("↩️ Navegando al perfil...");
+      
+      // Navegar de vuelta al perfil
+      router.push('/(tabs)/ProfileScreen');
+    },
+  })
 
   // Extraer datos del usuario al montar el componente (UNA SOLA VEZ)
   React.useEffect(() => {
@@ -181,20 +203,73 @@ const EditarPerfil: React.FC = () => {
   };
 
   const handleSave = () => {
+    const user = useAuthSessionStore.getState().user;
+    
+    if (!user?.id) {
+      showAlert({
+        type: 'error',
+        title: 'Error',
+        message: 'No se encontró el ID del usuario',
+        primaryButtonText: 'OK',
+      });
+      return;
+    }
+
+    // Validar y formatear datos
+    const fullName = `${nombre} ${apellido}`.trim();
     const skillsLabels = skills.map((s) => s.label);
-    console.log("Guardando:", {
-      nombre,
-      apellido,
-      telefono,
-      email,
-      direccion,
-      descripcion,
-      contraseña,
-      habilidades: skillsLabels,
-      fullName: `${nombre} ${apellido}`.trim(),
-      imageProfile: imageUrl,
+
+    // Validaciones básicas
+    if (!fullName) {
+      showAlert({
+        type: 'warning',
+        title: 'Advertencia',
+        message: 'El nombre completo está vacío',
+        primaryButtonText: 'OK',
+      });
+      return;
+    }
+    if (!email) {
+      showAlert({
+        type: 'warning',
+        title: 'Advertencia',
+        message: 'El email está vacío',
+        primaryButtonText: 'OK',
+      });
+      return;
+    }
+
+    const formattedData = {
+      fullName: fullName || undefined,
+      phone: telefono || undefined,
+      email: email || undefined,
+      address: direccion || undefined,
+      description: descripcion || undefined,
+      hability: skillsLabels.length > 0 ? skillsLabels : undefined,
+      imageProfile: imageUrl || undefined,
+    };
+
+    // Mostrar alerta de confirmación
+    showAlert({
+      type: 'info',
+      title: '¿Actualizar Perfil?',
+      message: 'Estás a punto de actualizar tus datos personales. ¿Deseas continuar?',
+      primaryButtonText: 'Actualizar',
+      secondaryButtonText: 'Cancelar',
+      onPrimaryPress: () => {
+        console.log("📤 Datos formateados a enviar:", {
+          userId: user.id,
+          data: formattedData,
+        });
+        // Llamar al mutate con el formato correcto: { data, id }
+        updateUserData(
+          {
+            data: formattedData,
+            id: user.id,
+          }
+        );
+      },
     });
-    // Aquí iría la llamada a la API para actualizar el usuario
   };
 
   // Location pin SVG-like icon using unicode
@@ -220,7 +295,8 @@ const EditarPerfil: React.FC = () => {
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={true}
+        scrollEnabled={true}
       >
         {/* ── Avatar ── */}
         <View style={styles.avatarSection}>
@@ -331,20 +407,20 @@ const EditarPerfil: React.FC = () => {
         </View>
 
         {/* Bottom padding so content isn't hidden behind the save button */}
-        <View style={{ height: 100 }} />
-      </ScrollView>
+        <View style={{ height: 20 }} />
 
-      {/* ── Save Button (floating at bottom) ── */}
-      <View style={styles.saveContainer}>
+        {/* ── Save Button ── */}
         <TouchableOpacity
-          style={styles.saveBtn}
+          style={styles.saveBtnContent}
           onPress={handleSave}
           activeOpacity={0.88}
         >
-          <Text style={styles.saveIcon}>💾</Text>
           <Text style={styles.saveBtnText}>Guardar Cambios</Text>
         </TouchableOpacity>
-      </View>
+
+        {/* Bottom spacing for bottom nav */}
+        <View style={{ height: 30 }} />
+      </ScrollView>
     </SafeAreaView>
   );
 };
@@ -616,43 +692,29 @@ const styles = StyleSheet.create({
   },
 
   // ── Save Button ──
-  saveContainer: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 20,
-    paddingBottom: Platform.OS === "ios" ? 34 : 20,
-    paddingTop: 12,
-    backgroundColor: BG,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(0,0,0,0.05)",
-  },
-  saveBtn: {
-    backgroundColor: TEAL_DARK,
-    borderRadius: 16,
-    flexDirection: "row",
+  saveBtnContent: {
+    backgroundColor: '#1142d4',
+    borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 18,
-    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+    marginHorizontal: 20,
+    marginBottom: 60,
     ...Platform.select({
       ios: {
-        shadowColor: TEAL_DARK,
+        shadowColor: '#1142d4',
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.35,
-        shadowRadius: 10,
+        shadowOpacity: 0.25,
+        shadowRadius: 8,
       },
-      android: { elevation: 6 },
+      android: { elevation: 4 },
     }),
   },
-  saveIcon: {
-    fontSize: 18,
-  },
   saveBtnText: {
-    color: "#fff",
-    fontSize: 16,
-    fontWeight: "700",
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600",
     letterSpacing: 0.3,
   },
 });
