@@ -1,15 +1,15 @@
 import { useAuthSessionStore } from "@/store/authSessionStore";
 import axios from "axios";
 
-// Usar la URL pública de EXPO si está disponible (facilita cambios sin editar el código)
-const BASE_URL ="https://c37c-186-124-17-221.ngrok-free.app/api/v1";
+// Usar la URL pública de EXPO si está disponible
+const BASE_URL = 'https://944a-181-1-158-68.ngrok-free.app/api/v1';
 
 const api = axios.create({
   baseURL: BASE_URL,
   headers: {
     "Content-Type": "application/json",
   },
-  timeout: 15000, // timeout de 15s para detectar rápido errores de red
+  timeout: 15000,
 });
 
 // Interceptor de request: agregar token si existe
@@ -19,7 +19,7 @@ api.interceptors.request.use((config) => {
     if (token && config && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-  } catch (err) {
+  } catch (err:any) {
   }
   return config;
 });

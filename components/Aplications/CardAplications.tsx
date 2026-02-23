@@ -1,39 +1,74 @@
-import { useSelectApplicantForWork, useGetUserById } from '@/hooks/useWork';
+import { useGetUserById, useSelectApplicantForWork } from '@/hooks/useWork';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
-    ActivityIndicator,
-    Image,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  Alert,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
-const CardAplications = ({ application, idWork }: { application: { id: string; status: string; createdAt: string; updatedAt: string; worker: { id: string; fullName: string; email?: string; imageProfile?: string, description?: string } }, idWork: string }) => {
+const CardAplications = ({
+  application,
+  idWork,
+}: {
+  application: {
+    id: string;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+    worker: {
+      id: string;
+      fullName: string;
+      email?: string;
+      imageProfile?: string;
+      description?: string;
+    };
+  };
+  idWork: string;
+}) => {
   const worker = application.worker || { id: '', fullName: 'Usuario', imageProfile: undefined };
+  const [isSelecting, setIsSelecting] = useState(false);
 
   // Hook para seleccionar un trabajador para un trabajo
-  const { mutate: selectApplicantForWork } = useSelectApplicantForWork();
-  
+  const { mutate: selectApplicantForWork, isPending } = useSelectApplicantForWork({
+    onSelectSuccess: (data) => {
+      setIsSelecting(false);
+      Alert.alert(
+        '✅ Trabajador seleccionado',
+        `Has seleccionado a ${worker.fullName} para esta changa.`,
+        [{ text: 'Ok', onPress: () => router.back() }]
+      );
+    },
+    onSelectError: (error) => {
+      setIsSelecting(false);
+      Alert.alert(
+        '❌ Error',
+        error?.response?.data?.message ||
+          'No se pudo seleccionar al trabajador. Intenta nuevamente.',
+        [{ text: 'Ok' }]
+      );
+    },
+  });
+
   // Hook para obtener datos completos del perfil del trabajador
   const { data: userProfileData, isLoading: loadingProfile } = useGetUserById(worker.id);
   const fullProfile = userProfileData?.data || worker;
 
-
   const handleSelectApplicant = (workerId: string) => {
+    setIsSelecting(true);
     selectApplicantForWork({ workId: idWork, workerId: workerId, applicationId: application.id });
-  }
+  };
 
   return (
     <View key={application.id} style={styles.applicantCard}>
       {/* Avatar y nombre */}
       <View style={styles.cardHeader}>
         {worker.imageProfile ? (
-          <Image
-            source={{ uri: worker.imageProfile }}
-            style={styles.avatar}
-          />
+          <Image source={{ uri: worker.imageProfile }} style={styles.avatar} />
         ) : (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
             <View style={styles.personIconLarge}>
@@ -74,7 +109,8 @@ const CardAplications = ({ application, idWork }: { application: { id: string; s
       {/* Fecha de postulación */}
       <View style={styles.messageContainer}>
         <Text style={styles.messageText}>
-          Postulado: {application.createdAt ? new Date(application.createdAt).toLocaleString('es-AR') : ''}
+          Postulado:{' '}
+          {application.createdAt ? new Date(application.createdAt).toLocaleString('es-AR') : ''}
         </Text>
       </View>
 
@@ -89,7 +125,8 @@ const CardAplications = ({ application, idWork }: { application: { id: string; s
               params: {
                 userId: worker.id,
                 userName: worker.fullName,
-              }
+                workId: idWork, // Pasar el ID del trabajo para poder reportar
+              },
             });
           }}
         >
@@ -97,17 +134,24 @@ const CardAplications = ({ application, idWork }: { application: { id: string; s
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={styles.selectButton}
+          style={[styles.selectButton, (isPending || isSelecting) && styles.selectButtonDisabled]}
           onPress={() => {
-            handleSelectApplicant(worker.id);
+            if (!isPending && !isSelecting) {
+              handleSelectApplicant(worker.id);
+            }
           }}
+          disabled={isPending || isSelecting}
         >
-          <Text style={styles.selectButtonText}>Seleccionar</Text>
+          {isPending || isSelecting ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <Text style={styles.selectButtonText}>Seleccionar</Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>
   );
-}
+};
 
 const styles = StyleSheet.create({
   container: {
@@ -329,6 +373,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  selectButtonDisabled: {
+    backgroundColor: '#9CA3AF',
+    opacity: 0.6,
+  },
   selectButtonText: {
     fontSize: 15,
     fontWeight: '600',
@@ -409,4 +457,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default CardAplications
+export default CardAplications;

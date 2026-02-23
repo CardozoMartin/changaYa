@@ -1,12 +1,6 @@
-import React from 'react';
-import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
-  StyleSheet,
-} from 'react-native';
 import { useRouter } from 'expo-router';
+import React from 'react';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 interface Work {
   id?: string;
@@ -18,16 +12,20 @@ interface Work {
   salary?: number;
   requirements?: string[] | any[];
   createdAt?: string;
-  employerId?: {
-    fullName?: string;
-    fullNameUser?: string;
-    imageProfile?: string;
-    imageProfileUser?: string;
-  } | string;
+  employerId?:
+    | {
+        fullName?: string;
+        fullNameUser?: string;
+        imageProfile?: string;
+        imageProfileUser?: string;
+      }
+    | string;
   fullName?: string;
   fullNameUser?: string;
   imageProfile?: string;
   imageProfileUser?: string;
+  employerRating?: number;
+  employerRatingCount?: number;
 }
 
 interface WorkCardProps {
@@ -42,14 +40,20 @@ const WorkCard: React.FC<WorkCardProps> = ({ work }) => {
 
   // Mapear employer (puede venir como objeto poblado o como id)
   const employer = work.employerId && typeof work.employerId === 'object' ? work.employerId : null;
-  
-  const employerName = employer?.fullNameUser ?? work.fullNameUser ?? employer?.fullName ?? work.fullName ?? 'Usuario';
-  const employerAvatar = employer?.imageProfileUser ?? work.imageProfileUser ?? employer?.imageProfile ?? work.imageProfile ?? null;
+
+  const employerName =
+    employer?.fullNameUser ?? work.fullNameUser ?? employer?.fullName ?? work.fullName ?? 'Usuario';
+  const employerAvatar =
+    employer?.imageProfileUser ??
+    work.imageProfileUser ??
+    employer?.imageProfile ??
+    work.imageProfile ??
+    null;
 
   // Formatear tiempo de publicación (más amigable que fecha completa)
   const formatPublishedTime = (createdAt?: string) => {
     if (!createdAt) return 'Recientemente';
-    
+
     const now = new Date();
     const published = new Date(createdAt);
     const diffInMs = now.getTime() - published.getTime();
@@ -88,11 +92,9 @@ const WorkCard: React.FC<WorkCardProps> = ({ work }) => {
     if (!work.requirements || !Array.isArray(work.requirements) || work.requirements.length === 0) {
       return 'Sin categoría';
     }
-    
+
     const firstReq = work.requirements[0];
-    return typeof firstReq === 'string' 
-      ? firstReq 
-      : (firstReq?.title ?? 'Sin categoría');
+    return typeof firstReq === 'string' ? firstReq : (firstReq?.title ?? 'Sin categoría');
   };
 
   // Obtener iniciales para avatar placeholder
@@ -103,13 +105,24 @@ const WorkCard: React.FC<WorkCardProps> = ({ work }) => {
     return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
   };
 
-  // Renderizar estrellas de calificación
+  // Renderizar estrellas de calificación basadas en el rating real
   const renderStars = () => {
+    const rating = work.employerRating || 0;
+    const ratingCount = work.employerRatingCount || 0;
+
     return (
-      <View style={styles.starsContainer}>
-        {[...Array(5)].map((_, i) => (
-          <Text key={i} style={styles.star}>★</Text>
-        ))}
+      <View style={styles.ratingContainer}>
+        <View style={styles.starsContainer}>
+          {[...Array(5)].map((_, i) => (
+            <Text
+              key={i}
+              style={[styles.star, i < Math.floor(rating) ? styles.starFilled : styles.starEmpty]}
+            >
+              ★
+            </Text>
+          ))}
+        </View>
+        {ratingCount > 0 && <Text style={styles.ratingCount}>({ratingCount})</Text>}
       </View>
     );
   };
@@ -117,16 +130,14 @@ const WorkCard: React.FC<WorkCardProps> = ({ work }) => {
   // Verificar si el trabajo es nuevo (publicado hace menos de 3 días)
   const isNew = () => {
     if (!work.createdAt) return false;
-    
+
     const publishDate = new Date(work.createdAt);
     const now = new Date();
     const diffDays = (now.getTime() - publishDate.getTime()) / (1000 * 60 * 60 * 24);
     return diffDays <= 3;
   };
 
-  const imageUrl = work.imageWork && work.imageWork.length > 0 
-    ? work.imageWork[0] 
-    : null;
+  const imageUrl = work.imageWork && work.imageWork.length > 0 ? work.imageWork[0] : null;
 
   const handlePress = () => {
     // Navegar a la pantalla de detalles con el id
@@ -134,18 +145,10 @@ const WorkCard: React.FC<WorkCardProps> = ({ work }) => {
   };
 
   return (
-    <TouchableOpacity 
-      style={styles.jobCard}
-      onPress={handlePress}
-      activeOpacity={0.7}
-    >
+    <TouchableOpacity style={styles.jobCard} onPress={handlePress} activeOpacity={0.7}>
       {/* Imagen */}
       {imageUrl ? (
-        <Image 
-          source={{ uri: imageUrl }} 
-          style={styles.jobImage}
-          resizeMode="cover"
-        />
+        <Image source={{ uri: imageUrl }} style={styles.jobImage} resizeMode="cover" />
       ) : (
         <View style={[styles.jobImage, styles.placeholderImage]}>
           <View style={styles.briefcaseIconLarge}>
@@ -170,9 +173,7 @@ const WorkCard: React.FC<WorkCardProps> = ({ work }) => {
           <Text style={styles.jobTitle} numberOfLines={2}>
             {work.title || 'Sin título'}
           </Text>
-          <Text style={styles.salaryBadge}>
-            {formatSalary(work.salary)}
-          </Text>
+          <Text style={styles.salaryBadge}>{formatSalary(work.salary)}</Text>
         </View>
 
         {/* Descripción */}
@@ -204,15 +205,10 @@ const WorkCard: React.FC<WorkCardProps> = ({ work }) => {
         <View style={styles.cardFooter}>
           <View style={styles.employerInfo}>
             {employerAvatar ? (
-              <Image
-                source={{ uri: employerAvatar }}
-                style={styles.employerAvatar}
-              />
+              <Image source={{ uri: employerAvatar }} style={styles.employerAvatar} />
             ) : (
               <View style={styles.employerAvatarPlaceholder}>
-                <Text style={styles.employerInitials}>
-                  {getInitials(employerName)}
-                </Text>
+                <Text style={styles.employerInitials}>{getInitials(employerName)}</Text>
               </View>
             )}
             <View style={styles.employerDetails}>
@@ -222,9 +218,7 @@ const WorkCard: React.FC<WorkCardProps> = ({ work }) => {
               {renderStars()}
             </View>
           </View>
-          <Text style={styles.publishedTime}>
-            {formatPublishedTime(work.createdAt)}
-          </Text>
+          <Text style={styles.publishedTime}>{formatPublishedTime(work.createdAt)}</Text>
         </View>
       </View>
     </TouchableOpacity>
@@ -236,12 +230,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     overflow: 'hidden',
+    marginBottom: 16,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
     elevation: 3,
-    marginBottom: 16,
   },
   jobImage: {
     width: '100%',
@@ -307,6 +301,22 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.5,
   },
+  reportButton: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(220, 38, 38, 0.9)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 4,
+  },
   jobContent: {
     padding: 16,
   },
@@ -317,16 +327,20 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   jobTitle: {
-    flex: 1,
     fontSize: 18,
     fontWeight: '700',
     color: '#0D111B',
+    flex: 1,
     marginRight: 8,
   },
   salaryBadge: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#10B981',
+    backgroundColor: '#D1FAE5',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
   },
   jobDescription: {
     fontSize: 14,
@@ -426,13 +440,28 @@ const styles = StyleSheet.create({
     color: '#0D111B',
     marginBottom: 2,
   },
+  ratingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   starsContainer: {
     flexDirection: 'row',
     gap: 1,
   },
   star: {
     fontSize: 11,
+  },
+  starFilled: {
     color: '#FFC107',
+  },
+  starEmpty: {
+    color: '#D1D5DB',
+  },
+  ratingCount: {
+    fontSize: 10,
+    color: '#9CA3AF',
+    fontWeight: '500',
   },
   publishedTime: {
     fontSize: 12,

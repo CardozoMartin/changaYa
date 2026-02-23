@@ -224,7 +224,7 @@ const MisPostulacionesScreen = () => {
           <Text style={styles.errorMessage}>
             {(error as any)?.response?.data?.message || error?.message || "Ocurrió un error inesperado"}
           </Text>
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.retryButton}
             onPress={() => refetch()}
           >
@@ -338,8 +338,8 @@ const MisPostulacionesScreen = () => {
               <View style={styles.emptyDocBody} />
             </View>
             <Text style={styles.emptyTitle}>
-              {activeTab === "all" 
-                ? "No tienes postulaciones aún" 
+              {activeTab === "all"
+                ? "No tienes postulaciones aún"
                 : `No tienes postulaciones ${getTabLabel(activeTab).toLowerCase()}`}
             </Text>
             <Text style={styles.emptyMessage}>
@@ -348,7 +348,7 @@ const MisPostulacionesScreen = () => {
                 : "Las postulaciones aparecerán aquí cuando cambien de estado"}
             </Text>
             {activeTab === "all" && (
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.exploreButton}
                 onPress={() => router.push("/(tabs)/OpportunitiesScreen")}
               >

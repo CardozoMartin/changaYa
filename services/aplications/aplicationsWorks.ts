@@ -38,10 +38,7 @@ export const getApplicationsByWorkFn = async (workId: string): Promise<any> => {
 //funcion para seleccionar un trabajador para un trabajo
 export const selectApplicantForWorkFn = async (data: ISelectApplicantData): Promise<any> => {
     try {
-        const res = await api.patch(`/works/${data.workId}/select-worker`, {
-            workerId: data.workerId,
-            applicationId: data.applicationId
-        });
+        const res = await api.patch(`/works/selectWorker/${data.workId}/${data.workerId}/${data.applicationId}`);
         return res.data;
     } catch (error: any) {
         throw error;

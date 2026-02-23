@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    FlatList,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { useGeoRef } from '../hooks/useGeoRef';
 
@@ -27,18 +27,18 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
   const [provinceQuery, setProvinceQuery] = useState('');
   const [localityQuery, setLocalityQuery] = useState('');
   const [streetQuery, setStreetQuery] = useState('');
-  
+
   const [selectedProvince, setSelectedProvince] = useState<any>(null);
   const [selectedLocality, setSelectedLocality] = useState<any>(null);
-  
+
   const [showProvinceSuggestions, setShowProvinceSuggestions] = useState(false);
   const [showLocalitySuggestions, setShowLocalitySuggestions] = useState(false);
   const [showStreetSuggestions, setShowStreetSuggestions] = useState(false);
-  
+
   const [provinceSuggestions, setProvinceSuggestions] = useState<any[]>([]);
   const [localitySuggestions, setLocalitySuggestions] = useState<any[]>([]);
   const [streetSuggestions, setStreetSuggestions] = useState<any[]>([]);
-  
+
   const { loading, searchProvinces, searchLocalities, searchStreets } = useGeoRef();
 
   // Buscar provincias
@@ -77,9 +77,9 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
   useEffect(() => {
     const delayDebounceFn = setTimeout(async () => {
       if (
-        streetQuery.length >= 3 && 
-        currentStep === 'street' && 
-        selectedProvince && 
+        streetQuery.length >= 3 &&
+        currentStep === 'street' &&
+        selectedProvince &&
         selectedLocality
       ) {
         const results = await searchStreets(
@@ -160,11 +160,13 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
       {/* Paso 1: Provincia */}
       <View style={styles.stepContainer}>
         <Text style={styles.stepLabel}>1. Provincia</Text>
-        <View style={[
-          styles.inputContainer,
-          currentStep === 'province' && styles.inputContainerActive,
-          error && !selectedProvince && styles.inputContainerError
-        ]}>
+        <View
+          style={[
+            styles.inputContainer,
+            currentStep === 'province' && styles.inputContainerActive,
+            error && !selectedProvince && styles.inputContainerError,
+          ]}
+        >
           <View style={styles.locationIconContainer}>
             <View style={styles.locationPin} />
           </View>
@@ -200,11 +202,14 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
 
         {showProvinceSuggestions && provinceSuggestions.length > 0 && (
           <View style={styles.suggestionsContainer}>
-            <FlatList
-              data={provinceSuggestions}
-              keyExtractor={(item) => item.id}
-              renderItem={({ item }) => (
+            <ScrollView
+              style={styles.suggestionsList}
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
+            >
+              {provinceSuggestions.map((item) => (
                 <TouchableOpacity
+                  key={item.id}
                   style={styles.suggestionItem}
                   onPress={() => handleSelectProvince(item)}
                 >
@@ -213,11 +218,8 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
                   </View>
                   <Text style={styles.suggestionPrimaryText}>{item.nombre}</Text>
                 </TouchableOpacity>
-              )}
-              style={styles.suggestionsList}
-              keyboardShouldPersistTaps="handled"
-              nestedScrollEnabled
-            />
+              ))}
+            </ScrollView>
           </View>
         )}
       </View>
@@ -226,11 +228,13 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
       {selectedProvince && (
         <View style={styles.stepContainer}>
           <Text style={styles.stepLabel}>2. Localidad / Ciudad</Text>
-          <View style={[
-            styles.inputContainer,
-            currentStep === 'locality' && styles.inputContainerActive,
-            error && !selectedLocality && styles.inputContainerError
-          ]}>
+          <View
+            style={[
+              styles.inputContainer,
+              currentStep === 'locality' && styles.inputContainerActive,
+              error && !selectedLocality && styles.inputContainerError,
+            ]}
+          >
             <View style={styles.locationIconContainer}>
               <View style={styles.locationPin} />
             </View>
@@ -266,11 +270,14 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
 
           {showLocalitySuggestions && localitySuggestions.length > 0 && (
             <View style={styles.suggestionsContainer}>
-              <FlatList
-                data={localitySuggestions}
-                keyExtractor={(item) => item.id}
-                renderItem={({ item }) => (
+              <ScrollView
+                style={styles.suggestionsList}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+              >
+                {localitySuggestions.map((item) => (
                   <TouchableOpacity
+                    key={item.id}
                     style={styles.suggestionItem}
                     onPress={() => handleSelectLocality(item)}
                   >
@@ -278,19 +285,12 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
                       <View style={styles.suggestionPin} />
                     </View>
                     <View style={styles.suggestionTextContainer}>
-                      <Text style={styles.suggestionPrimaryText}>
-                        {item.nombre}
-                      </Text>
-                      <Text style={styles.suggestionSecondaryText}>
-                        {item.municipio.nombre}
-                      </Text>
+                      <Text style={styles.suggestionPrimaryText}>{item.nombre}</Text>
+                      <Text style={styles.suggestionSecondaryText}>{item.municipio.nombre}</Text>
                     </View>
                   </TouchableOpacity>
-                )}
-                style={styles.suggestionsList}
-                keyboardShouldPersistTaps="handled"
-                nestedScrollEnabled
-              />
+                ))}
+              </ScrollView>
             </View>
           )}
         </View>
@@ -300,13 +300,10 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
       {selectedProvince && selectedLocality && (
         <View style={styles.stepContainer}>
           <Text style={styles.stepLabel}>3. Calle o Barrio</Text>
-          <Text style={styles.stepHint}>
-            Escribe al menos 3 caracteres para ver sugerencias
-          </Text>
-          <View style={[
-            styles.inputContainer,
-            currentStep === 'street' && styles.inputContainerActive
-          ]}>
+          <Text style={styles.stepHint}>Escribe al menos 3 caracteres para ver sugerencias</Text>
+          <View
+            style={[styles.inputContainer, currentStep === 'street' && styles.inputContainerActive]}
+          >
             <View style={styles.locationIconContainer}>
               <View style={styles.locationPin} />
             </View>
@@ -328,11 +325,14 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
 
           {showStreetSuggestions && streetSuggestions.length > 0 && (
             <View style={styles.suggestionsContainer}>
-              <FlatList
-                data={streetSuggestions}
-                keyExtractor={(item, index) => `${item.formatted}-${index}`}
-                renderItem={({ item }) => (
+              <ScrollView
+                style={styles.suggestionsList}
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+              >
+                {streetSuggestions.map((item, index) => (
                   <TouchableOpacity
+                    key={`${item.formatted}-${index}`}
                     style={styles.suggestionItem}
                     onPress={() => handleSelectStreet(item)}
                   >
@@ -340,31 +340,27 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
                       <View style={styles.suggestionPin} />
                     </View>
                     <View style={styles.suggestionTextContainer}>
-                      <Text style={styles.suggestionPrimaryText}>
-                        {item.formatted}
-                      </Text>
+                      <Text style={styles.suggestionPrimaryText}>{item.formatted}</Text>
                       {item.neighbourhood && (
-                        <Text style={styles.suggestionSecondaryText}>
-                          {item.neighbourhood}
-                        </Text>
+                        <Text style={styles.suggestionSecondaryText}>{item.neighbourhood}</Text>
                       )}
                     </View>
                   </TouchableOpacity>
-                )}
-                style={styles.suggestionsList}
-                keyboardShouldPersistTaps="handled"
-                nestedScrollEnabled
-              />
+                ))}
+              </ScrollView>
             </View>
           )}
 
-          {showStreetSuggestions && streetSuggestions.length === 0 && !loading && streetQuery.length >= 3 && (
-            <View style={styles.noResultsContainer}>
-              <Text style={styles.noResultsText}>
-                No se encontraron sugerencias. Puedes escribir la dirección manualmente.
-              </Text>
-            </View>
-          )}
+          {showStreetSuggestions &&
+            streetSuggestions.length === 0 &&
+            !loading &&
+            streetQuery.length >= 3 && (
+              <View style={styles.noResultsContainer}>
+                <Text style={styles.noResultsText}>
+                  No se encontraron sugerencias. Puedes escribir la dirección manualmente.
+                </Text>
+              </View>
+            )}
 
           {/* Sugerencias rápidas comunes */}
           {!streetQuery && (
@@ -389,9 +385,7 @@ export const LocationCascadeInput: React.FC<LocationCascadeInputProps> = ({
         </View>
       )}
 
-      {error && (
-        <Text style={styles.errorText}>{error}</Text>
-      )}
+      {error && <Text style={styles.errorText}>{error}</Text>}
 
       {/* Resumen de ubicación seleccionada */}
       {selectedProvince && (

@@ -1,19 +1,21 @@
-import React from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  Image,
-  TouchableOpacity,
-  StyleSheet,
-  SafeAreaView,
-  StatusBar,
-  ActivityIndicator,
-} from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useGetUserById } from '@/hooks/useWork';
-import { Ionicons } from '@expo/vector-icons';
+import ReportModal from '@/components/Reports/ReportModal';
 import { useGetFullProfileById } from '@/hooks/useAuth';
+import { useWorkDetails } from '@/hooks/useWork';
+import { useAuthSessionStore } from '@/store/authSessionStore';
+import { Ionicons } from '@expo/vector-icons';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 // ─── Icon placeholders (swap for react-native-vector-icons) ───────────────────
 const PhoneIcon = () => (
@@ -64,7 +66,15 @@ const SkillTag = ({ label }: { label: string }) => (
 );
 
 // ─── Contact Row ─────────────────────────────────────────────────────────────
-const ContactRow = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) => (
+const ContactRow = ({
+  icon,
+  label,
+  value,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+}) => (
   <View style={styles.contactRow}>
     {icon}
     <View style={styles.contactTextWrap}>
@@ -75,14 +85,27 @@ const ContactRow = ({ icon, label, value }: { icon: React.ReactNode; label: stri
 );
 
 // ─── Review Card ─────────────────────────────────────────────────────────────
-const ReviewCard = ({ name, rating, time, text, service, avatarBg, avatarImage }: { name: string; rating: number; time: string; text: string; service: string; avatarBg: string; avatarImage: string | null }) => (
+const ReviewCard = ({
+  name,
+  rating,
+  time,
+  text,
+  service,
+  avatarBg,
+  avatarImage,
+}: {
+  name: string;
+  rating: number;
+  time: string;
+  text: string;
+  service: string;
+  avatarBg: string;
+  avatarImage: string | null;
+}) => (
   <View style={styles.reviewCard}>
     <View style={styles.reviewHeader}>
       {avatarImage ? (
-        <Image
-          source={{ uri: avatarImage }}
-          style={styles.reviewAvatarImage}
-        />
+        <Image source={{ uri: avatarImage }} style={styles.reviewAvatarImage} />
       ) : (
         <View style={[styles.reviewAvatar, { backgroundColor: avatarBg }]}>
           <Text style={styles.reviewAvatarInitial}>{name.charAt(0)}</Text>
@@ -106,10 +129,35 @@ export default function WorkerProfileScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const userId = params.userId as string;
+  const workId = params.workId as string | undefined; // Opcional
+  const [showReportModal, setShowReportModal] = useState(false);
+  const { user } = useAuthSessionStore();
 
   // Hook para obtener datos del trabajador
   const { data: userProfileData, isLoading, error } = useGetFullProfileById(userId);
   const workerData = userProfileData?.data;
+
+  // Hook para obtener detalles del trabajo (solo si se pasó workId)
+  const { data: workDetails } = useWorkDetails(workId || '');
+
+  // Verificar si el usuario puede reportar
+  const canReport = () => {
+    if (!user || !workId || !workDetails) return false;
+
+    const currentUserId = user.id;
+    const employerId =
+      typeof workDetails.employerId === 'object'
+        ? workDetails.employerId?._id || workDetails.employerId?.id
+        : workDetails.employerId;
+    const selectedWorkerId =
+      typeof workDetails.selectedWorkerId === 'object'
+        ? workDetails.selectedWorkerId?._id || workDetails.selectedWorkerId?.id
+        : workDetails.selectedWorkerId;
+
+    // Solo puede reportar si es el empleador o el trabajador seleccionado
+    // Y debe haber un trabajador seleccionado (relación laboral establecida)
+    return selectedWorkerId && (currentUserId === employerId || currentUserId === selectedWorkerId);
+  };
 
   // Loading state
   if (isLoading) {
@@ -131,10 +179,7 @@ export default function WorkerProfileScreen() {
         <StatusBar barStyle="dark-content" backgroundColor="#fff" />
         <View style={styles.errorContainer}>
           <Text style={styles.errorText}>Error al cargar el perfil</Text>
-          <TouchableOpacity
-            style={styles.retryButton}
-            onPress={() => router.back()}
-          >
+          <TouchableOpacity style={styles.retryButton} onPress={() => router.back()}>
             <Text style={styles.retryButtonText}>Volver</Text>
           </TouchableOpacity>
         </View>
@@ -151,7 +196,7 @@ export default function WorkerProfileScreen() {
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays === 0) return 'Hoy';
     if (diffDays === 1) return 'Ayer';
     if (diffDays < 7) return `Hace ${diffDays} días`;
@@ -163,15 +208,16 @@ export default function WorkerProfileScreen() {
   const avatarColors = ['#6B7280', '#374151', '#4B5563', '#1F2937', '#9CA3AF'];
 
   // Mapear reviews desde el backend
-  const reviews = workerData?.comments?.map((comment: any, index: number) => ({
-    name: comment.reviewerName || 'Usuario',
-    rating: comment.score || 0,
-    time: getRelativeTime(comment.createdAt),
-    text: comment.comment || '',
-    service: 'Trabajo completado',
-    avatarBg: avatarColors[index % avatarColors.length],
-    avatarImage: comment.reviewerImage || null,
-  })) || [];
+  const reviews =
+    workerData?.comments?.map((comment: any, index: number) => ({
+      name: comment.reviewerName || 'Usuario',
+      rating: comment.score || 0,
+      time: getRelativeTime(comment.createdAt),
+      text: comment.comment || '',
+      service: 'Trabajo completado',
+      avatarBg: avatarColors[index % avatarColors.length],
+      avatarImage: comment.reviewerImage || null,
+    })) || [];
 
   // Stats
   const workerRating = workerData?.averageRating || 0;
@@ -189,7 +235,11 @@ export default function WorkerProfileScreen() {
           <Ionicons name="chevron-back" size={28} color="#0D111B" />
         </TouchableOpacity>
         <Text style={styles.navTitle}>Perfil del Trabajador</Text>
-        <View style={styles.navBtn} />
+        {canReport() && (
+          <TouchableOpacity style={styles.navBtn} onPress={() => setShowReportModal(true)}>
+            <Ionicons name="flag-outline" size={24} color="#DC2626" />
+          </TouchableOpacity>
+        )}
       </View>
 
       <ScrollView
@@ -201,15 +251,10 @@ export default function WorkerProfileScreen() {
         <View style={styles.heroSection}>
           <View style={styles.avatarWrapper}>
             {workerData?.imageProfile ? (
-              <Image 
-                source={{ uri: workerData.imageProfile }} 
-                style={styles.avatarImg}
-              />
+              <Image source={{ uri: workerData.imageProfile }} style={styles.avatarImg} />
             ) : (
               <View style={styles.avatar}>
-                <Text style={styles.avatarFallback}>
-                  {workerData?.fullName?.charAt(0) || 'U'}
-                </Text>
+                <Text style={styles.avatarFallback}>{workerData?.fullName?.charAt(0) || 'U'}</Text>
               </View>
             )}
             {workerData?.isVerified && (
@@ -245,7 +290,9 @@ export default function WorkerProfileScreen() {
           {reports > 0 && (
             <View style={styles.warningBadge}>
               <Text style={styles.warningDot}>⚠</Text>
-              <Text style={styles.warningText}>{reports} reporte{reports > 1 ? 's' : ''} recibido{reports > 1 ? 's' : ''}</Text>
+              <Text style={styles.warningText}>
+                {reports} reporte{reports > 1 ? 's' : ''} recibido{reports > 1 ? 's' : ''}
+              </Text>
             </View>
           )}
         </View>
@@ -289,7 +336,9 @@ export default function WorkerProfileScreen() {
           <View style={styles.reviewsSection}>
             <View style={styles.reviewsHeader}>
               <Text style={styles.reviewsTitle}>Reseñas de Empleadores</Text>
-              <Text style={styles.reviewCount}>{reviews.length} reseña{reviews.length > 1 ? 's' : ''}</Text>
+              <Text style={styles.reviewCount}>
+                {reviews.length} reseña{reviews.length > 1 ? 's' : ''}
+              </Text>
             </View>
 
             {reviews.map((r: any, index: number) => (
@@ -307,7 +356,15 @@ export default function WorkerProfileScreen() {
       </ScrollView>
 
       {/* ── Sticky CTA ── */}
-     
+
+      <ReportModal
+        visible={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        workId={workId}
+        workTitle={workDetails?.title}
+        reportedUserId={userId}
+        reportedUserName={workerData?.fullNameUser || workerData?.fullName || 'Usuario'}
+      />
     </SafeAreaView>
   );
 }

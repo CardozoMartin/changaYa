@@ -1,9 +1,10 @@
-import { useAplyToWork } from '@/hooks/useAplyToWork';
+import ReportModal from '@/components/Reports/ReportModal';
+import { useApplyToWork } from '@/hooks/useAplyToWork';
 import { useWorkDetails } from '@/hooks/useWork';
 import { useAuthSessionStore } from '@/store/authSessionStore';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -21,7 +22,6 @@ import {
 interface IWorkData {
   workerId: string;
   workId: string;
-
 }
 
 const { width } = Dimensions.get('window');
@@ -30,7 +30,8 @@ const WorkDetailScreen = ({ route }: any) => {
   const router = useRouter();
   const searchParams = useLocalSearchParams();
   const id = route?.params?.id ?? (searchParams?.id as string);
-  
+  const [showReportModal, setShowReportModal] = useState(false);
+
   if (!id) {
     return (
       <SafeAreaView style={styles.container}>
@@ -45,16 +46,31 @@ const WorkDetailScreen = ({ route }: any) => {
   const { data: workDetails, isLoading, isError } = useWorkDetails(id);
 
   //hook para postularme al trabajo
-  const {applyToWorkMutation }= useAplyToWork();
+  const { applyToWorkMutation } = useApplyToWork();
   const { mutate: applyToWork, isPending } = applyToWorkMutation;
   const { user } = useAuthSessionStore();
 
+  // Verificar si el usuario puede reportar (solo si es empleador o trabajador seleccionado)
+  const canReport = () => {
+    if (!user || !workDetails) return false;
+
+    const userId = user.id;
+    const employerId =
+      typeof workDetails.employerId === 'object'
+        ? workDetails.employerId?._id || workDetails.employerId?.id
+        : workDetails.employerId;
+    const selectedWorkerId =
+      typeof workDetails.selectedWorkerId === 'object'
+        ? workDetails.selectedWorkerId?._id || workDetails.selectedWorkerId?.id
+        : workDetails.selectedWorkerId;
+
+    // Usuario puede reportar si es el empleador o el trabajador seleccionado
+    return userId === employerId || (selectedWorkerId && userId === selectedWorkerId);
+  };
 
   //handler para postularse
   const handleApplyToWork = () => {
-   
-
-    const data:IWorkData = {
+    const data: IWorkData = {
       workerId: '',
       workId: id,
     };
@@ -65,11 +81,15 @@ const WorkDetailScreen = ({ route }: any) => {
       },
       onError: (err: any) => {
         // intentamos mapear varios posibles shapes de error
-        const message = err?.response?.data?.error || err?.response?.data?.message || (typeof err === 'string' ? err : err?.message) || 'Error al postularse al trabajo';
+        const message =
+          err?.response?.data?.error ||
+          err?.response?.data?.message ||
+          (typeof err === 'string' ? err : err?.message) ||
+          'Error al postularse al trabajo';
         Alert.alert('Error', message);
-      }
+      },
     });
-  }
+  };
 
   // Manejo de estados de carga y error
   if (isLoading) {
@@ -89,10 +109,7 @@ const WorkDetailScreen = ({ route }: any) => {
         <View style={styles.centerContent}>
           <Ionicons name="alert-circle-outline" size={64} color="#EF4444" />
           <Text style={styles.errorText}>No se pudo cargar el trabajo</Text>
-          <TouchableOpacity 
-            style={styles.retryButton}
-            onPress={() => router.back()}
-          >
+          <TouchableOpacity style={styles.retryButton} onPress={() => router.back()}>
             <Text style={styles.retryButtonText}>Volver</Text>
           </TouchableOpacity>
         </View>
@@ -106,7 +123,7 @@ const WorkDetailScreen = ({ route }: any) => {
     const now = new Date();
     const diffTime = Math.abs(now.getTime() - date.getTime());
     const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays === 0) return 'Publicado hoy';
     if (diffDays === 1) return 'Publicado hace 1 día';
     if (diffDays < 7) return `Publicado hace ${diffDays} días`;
@@ -122,24 +139,31 @@ const WorkDetailScreen = ({ route }: any) => {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
-      
+
       {/* Header fijo */}
       <View style={styles.header}>
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={() => router.back()}
-        >
+        <TouchableOpacity style={styles.backButton} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color="#111827" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Detalle del Trabajo</Text>
-        <TouchableOpacity style={styles.bookmarkButton}>
-          <Ionicons name="bookmark-outline" size={24} color="#111827" />
-        </TouchableOpacity>
+        <View style={styles.headerActions}>
+          {canReport() && (
+            <TouchableOpacity
+              style={styles.headerActionButton}
+              onPress={() => setShowReportModal(true)}
+            >
+              <Ionicons name="flag-outline" size={22} color="#DC2626" />
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity style={styles.headerActionButton}>
+            <Ionicons name="bookmark-outline" size={22} color="#111827" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Contenido con scroll */}
-      <ScrollView 
-        style={styles.scrollView} 
+      <ScrollView
+        style={styles.scrollView}
         contentContainerStyle={styles.scrollContentContainer}
         showsVerticalScrollIndicator={false}
         bounces={true}
@@ -147,28 +171,28 @@ const WorkDetailScreen = ({ route }: any) => {
         {/* Info del publicador - Ahora arriba */}
         <View style={styles.publisherHeader}>
           <Image
-            source={{ 
-              uri: workDetails.imageProfileUser || 'https://randomuser.me/api/portraits/lego/1.jpg' 
+            source={{
+              uri: workDetails.imageProfileUser || 'https://randomuser.me/api/portraits/lego/1.jpg',
             }}
             style={styles.avatarSmall}
           />
           <View style={styles.publisherHeaderInfo}>
-            <Text style={styles.publisherNameSmall}>
-              {workDetails.fullNameUser || 'Usuario'}
-            </Text>
-            <Text style={styles.publishedDateSmall}>
-              {formatDate(workDetails.createdAt)}
-            </Text>
+            <Text style={styles.publisherNameSmall}>{workDetails.fullNameUser || 'Usuario'}</Text>
+            <Text style={styles.publishedDateSmall}>{formatDate(workDetails.createdAt)}</Text>
           </View>
           {/* Estado del trabajo */}
-          <View style={[
-            styles.statusBadge,
-            { backgroundColor: workDetails.workIsActive ? '#D1FAE5' : '#FEE2E2' }
-          ]}>
-            <Text style={[
-              styles.statusText,
-              { color: workDetails.workIsActive ? '#059669' : '#DC2626' }
-            ]}>
+          <View
+            style={[
+              styles.statusBadge,
+              { backgroundColor: workDetails.workIsActive ? '#D1FAE5' : '#FEE2E2' },
+            ]}
+          >
+            <Text
+              style={[
+                styles.statusText,
+                { color: workDetails.workIsActive ? '#059669' : '#DC2626' },
+              ]}
+            >
               {workDetails.workIsActive ? 'Activo' : 'Inactivo'}
             </Text>
           </View>
@@ -197,23 +221,27 @@ const WorkDetailScreen = ({ route }: any) => {
         {/* Estado de apertura */}
         {workDetails.worksIsOpen && (
           <View style={styles.chipsContainer}>
-            <View style={[
-              styles.chip,
-              { 
-                backgroundColor: workDetails.worksIsOpen === 'open' ? '#DBEAFE' : '#FEE2E2',
-                borderWidth: 1,
-                borderColor: workDetails.worksIsOpen === 'open' ? '#93C5FD' : '#FECACA',
-              }
-            ]}>
-              <Ionicons 
-                name={workDetails.worksIsOpen === 'open' ? 'checkmark-circle' : 'close-circle'} 
-                size={18} 
-                color={workDetails.worksIsOpen === 'open' ? '#3B82F6' : '#EF4444'} 
+            <View
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: workDetails.worksIsOpen === 'open' ? '#DBEAFE' : '#FEE2E2',
+                  borderWidth: 1,
+                  borderColor: workDetails.worksIsOpen === 'open' ? '#93C5FD' : '#FECACA',
+                },
+              ]}
+            >
+              <Ionicons
+                name={workDetails.worksIsOpen === 'open' ? 'checkmark-circle' : 'close-circle'}
+                size={18}
+                color={workDetails.worksIsOpen === 'open' ? '#3B82F6' : '#EF4444'}
               />
-              <Text style={[
-                styles.chipText,
-                { color: workDetails.worksIsOpen === 'open' ? '#1D4ED8' : '#DC2626' }
-              ]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: workDetails.worksIsOpen === 'open' ? '#1D4ED8' : '#DC2626' },
+                ]}
+              >
                 {workDetails.worksIsOpen === 'open' ? 'Abierto a postulaciones' : 'Cerrado'}
               </Text>
             </View>
@@ -224,18 +252,15 @@ const WorkDetailScreen = ({ route }: any) => {
         {workDetails.imageWork && workDetails.imageWork.length > 0 && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Imágenes del Proyecto</Text>
-            <ScrollView 
-              horizontal 
+            <ScrollView
+              horizontal
               showsHorizontalScrollIndicator={false}
               style={styles.imagesScroll}
               contentContainerStyle={styles.imagesScrollContent}
             >
               {workDetails.imageWork.map((imageUrl: string, index: number) => (
                 <View key={index} style={styles.imageWrapper}>
-                  <Image
-                    source={{ uri: imageUrl }}
-                    style={styles.workImage}
-                  />
+                  <Image source={{ uri: imageUrl }} style={styles.workImage} />
                 </View>
               ))}
             </ScrollView>
@@ -277,14 +302,19 @@ const WorkDetailScreen = ({ route }: any) => {
 
       {/* Botón flotante - posicionado arriba del BottomTabBar */}
       <View style={styles.buttonContainer}>
-        <TouchableOpacity 
-          style={styles.sendButton}
-          activeOpacity={0.8}
-          onPress={handleApplyToWork}
-        >
+        <TouchableOpacity style={styles.sendButton} activeOpacity={0.8} onPress={handleApplyToWork}>
           <Text style={styles.buttonText}>{isPending ? 'Postulando...' : 'Postularme'}</Text>
         </TouchableOpacity>
       </View>
+
+      <ReportModal
+        visible={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        reportedUserId={workDetails?.employerId || ''}
+        reportedUserName={workDetails?.fullNameUser || 'Usuario'}
+        workId={id}
+        workTitle={workDetails?.title}
+      />
     </SafeAreaView>
   );
 };
@@ -353,7 +383,11 @@ const styles = StyleSheet.create({
     color: '#111827',
     letterSpacing: -0.3,
   },
-  bookmarkButton: {
+  headerActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  headerActionButton: {
     padding: 8,
     borderRadius: 8,
   },
@@ -512,12 +546,12 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     position: 'absolute',
-    bottom: 78, 
+    bottom: 78,
     left: 0,
     right: 0,
     paddingHorizontal: 20,
     paddingVertical: 12,
-    backgroundColor: 'transparent', 
+    backgroundColor: 'transparent',
   },
   sendButton: {
     backgroundColor: '#1142d4',
